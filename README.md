@@ -98,6 +98,8 @@ Twelve abilities, exposed as MCP tools on the `gn-mcp` server: `search-posts`, `
 
 `create-post` and `update-post` also take an optional `template` (a post's single template, e.g. a theme.json `customTemplates` slug), validated against the templates the active theme offers for that post type — `_wp_page_template` itself stays protected meta, out of `update-post-meta`'s reach.
 
+`create-post` and `update-post` also take an optional `featured_image` (the ID of an existing image in the media library; `0` on `update-post` removes it), and `get-post`, `create-post` and `update-post` return it as `{ id, url, alt }` (or `null`). `_thumbnail_id` itself stays protected meta, out of `update-post-meta`'s reach.
+
 Full reference (input/output schemas, default capabilities, notes): [`docs/mcp-abilities.md`](docs/mcp-abilities.md).
 
 Endpoint: `/wp-json/gn-mcp/mcp`.

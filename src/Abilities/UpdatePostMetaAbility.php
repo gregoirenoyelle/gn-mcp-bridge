@@ -99,15 +99,17 @@ class UpdatePostMetaAbility {
 		}
 
 		if ( ! empty( $disallowed ) ) {
-			return new \WP_Error(
-				'gn_mcp_meta_key_forbidden',
-				sprintf(
-					/* translators: %s: comma-separated list of meta keys */
-					__( 'These meta keys are not allowed: %s', 'gn-mcp-bridge' ),
-					implode( ', ', $disallowed )
-				),
-				array( 'status' => 403 )
+			$message = sprintf(
+				/* translators: %s: comma-separated list of meta keys */
+				__( 'These meta keys are not allowed: %s', 'gn-mcp-bridge' ),
+				implode( ', ', $disallowed )
 			);
+
+			if ( in_array( '_thumbnail_id', $disallowed, true ) ) {
+				$message .= '. ' . __( 'To set or remove the featured image, use the featured_image parameter of gn-mcp/update-post instead.', 'gn-mcp-bridge' );
+			}
+
+			return new \WP_Error( 'gn_mcp_meta_key_forbidden', $message, array( 'status' => 403 ) );
 		}
 
 		foreach ( $meta_updates as $key => $value ) {

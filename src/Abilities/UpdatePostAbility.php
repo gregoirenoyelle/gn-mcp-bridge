@@ -24,7 +24,7 @@ class UpdatePostAbility {
 	public static function register() {
 		wp_register_ability( 'gn-mcp/update-post', array(
 			'label'               => __( 'Update Post', 'gn-mcp-bridge' ),
-			'description'         => __( 'Update an existing post (title, content, excerpt, status, categories, tags, template).', 'gn-mcp-bridge' ),
+			'description'         => __( 'Update an existing post (title, content, excerpt, status, categories, tags, template, featured image).', 'gn-mcp-bridge' ),
 			'category'            => 'gn-mcp',
 			'execute_callback'    => array( static::class, 'execute' ),
 			'permission_callback' => array( static::class, 'check_permission' ),
@@ -76,6 +76,11 @@ class UpdatePostAbility {
 						'type'        => 'string',
 						'description' => 'Single template slug for this post (e.g. a theme.json customTemplates name). Must be one of the templates the active theme offers for the post type; "" resets to the default template. An invalid slug is refused with the list of valid values.',
 					),
+					'featured_image' => array(
+						'type'        => 'integer',
+						'minimum'     => 0,
+						'description' => 'Attachment ID of an existing image in the media library to set as the featured image; 0 removes the featured image. Omit to leave it unchanged. The post type must support featured images.',
+					),
 				),
 			),
 			'output_schema'       => array(
@@ -88,6 +93,7 @@ class UpdatePostAbility {
 					'comment_status' => array( 'type' => 'string' ),
 					'ping_status'    => array( 'type' => 'string' ),
 					'template'       => array( 'type' => 'string' ),
+					'featured_image' => \GN\McpBridge\PostThumbnail::output_schema(),
 				),
 			),
 			'meta'                => array( 'show_in_rest' => true ),
@@ -148,6 +154,7 @@ class UpdatePostAbility {
 	 *              comment being HTML-encoded.
 	 * @since 1.4.4 Added optional `comment_status`/`ping_status`.
 	 * @since 1.7.0 Added optional `template`, validated by `PostTemplate::resolve()`.
+	 * @since 1.10.0 Added optional `featured_image` (0 removes it), validated by `PostThumbnail::resolve()`.
 	 * @param array $args Input arguments.
 	 * @return array|\WP_Error Updated post data or error.
 	 */
@@ -213,10 +220,27 @@ class UpdatePostAbility {
 			$update['page_template'] = $template;
 		}
 
+		// Validated before the update, so an invalid image leaves the post untouched.
+		$featured_image = null;
+
+		if ( array_key_exists( 'featured_image', $args ) ) {
+			$featured_image = \GN\McpBridge\PostThumbnail::resolve( $args['featured_image'], get_post_type( $post ) );
+
+			if ( is_wp_error( $featured_image ) ) {
+				return $featured_image;
+			}
+		}
+
 		$result = wp_update_post( $update, true );
 
 		if ( is_wp_error( $result ) ) {
 			return $result;
+		}
+
+		if ( 0 === $featured_image ) {
+			delete_post_thumbnail( $post_id );
+		} elseif ( is_int( $featured_image ) ) {
+			set_post_thumbnail( $post_id, $featured_image );
 		}
 
 		if ( array_key_exists( 'categories', $args ) ) {
@@ -236,6 +260,7 @@ class UpdatePostAbility {
 			'comment_status' => get_post_field( 'comment_status', $post_id ),
 			'ping_status'    => get_post_field( 'ping_status', $post_id ),
 			'template'       => \GN\McpBridge\PostTemplate::current( $post_id ),
+			'featured_image' => \GN\McpBridge\PostThumbnail::current( $post_id ),
 		);
 	}
 

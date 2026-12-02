@@ -27,13 +27,14 @@ gn-mcp-bridge/
 ├── tests/
 │   ├── bootstrap.php               ← Loads vendor/autoload.php + Stubs/WP_Error.php
 │   ├── Stubs/WP_Error.php          ← Minimal WP_Error (Brain Monkey mocks functions, not classes)
-│   └── Unit/                       ← ConfigTest, BlockLocatorTest, PostTemplateTest, AdapterSourceTest, TwoFactorCompatTest
+│   └── Unit/                       ← ConfigTest, BlockLocatorTest, PostTemplateTest, PostThumbnailTest, AdapterSourceTest, TwoFactorCompatTest
 └── src/
     ├── autoload.php                ← PSR-4: GN\McpBridge\ → src/
     ├── Config.php                  ← Filterable settings (exposed abilities, capabilities)
     ├── Server.php                  ← Declares the gn-mcp MCP server (mcp_adapter_init)
     ├── BlockLocator.php            ← Finds/splices blocks in raw post_content by byte offset (used by outline/get-block/update-block)
     ├── PostTemplate.php            ← Validates the `template` input of create-post/update-post against the active theme's templates for the post type
+    ├── PostThumbnail.php           ← Validates the `featured_image` input of create-post/update-post (existing readable image attachment, post type supports thumbnails) and builds the `{ id, url, alt }` output of get-post/create-post/update-post
     ├── AdapterSource.php           ← Detects another plugin's bundled mcp-adapter copy loaded instead of the standalone plugin (admin notice)
     ├── TwoFactorCompat.php         ← Lets an Application Password of a WP 2FA-enrolled user reach the `gn-mcp` endpoint (and only it)
     └── Abilities/
@@ -166,7 +167,7 @@ Every other REST route (`/wp/v2/users/me`, …) and XML-RPC keep WP 2FA's block.
 
 `composer test` — pure unit tests, no WordPress install. `config.platform.php` is pinned to `8.2` (= the CI PHP version) so `composer.lock` resolves identically locally and on CI; never raise it above the CI version, and set it before any `composer update`.
 
-- Test pure logic (`Config`, `BlockLocator`, `PostTemplate`, `AdapterSource`) directly. Don't reference the `Server` class from a test: `src/Server.php` registers hooks at file scope (`add_filter`/`add_action` outside any function), so autoloading it needs the isolated `setUpBeforeClass()` Monkey cycle.
+- Test pure logic (`Config`, `BlockLocator`, `PostTemplate`, `PostThumbnail`, `AdapterSource`) directly. Don't reference the `Server` class from a test: `src/Server.php` registers hooks at file scope (`add_filter`/`add_action` outside any function), so autoloading it needs the isolated `setUpBeforeClass()` Monkey cycle.
 - Never load `gn-mcp-bridge.php` from tests — it exits on the `ABSPATH` guard and also registers hooks at file scope.
 - A new ability's `execute()` logic that can be unit-tested should get a `tests/Unit/<Name>Test.php` alongside it.
 

@@ -98,6 +98,8 @@ Douze abilities, exposées comme tools MCP sur le serveur `gn-mcp` : `search-pos
 
 `create-post` et `update-post` acceptent aussi un `template` optionnel (le modèle de single d'un article, ex. un slug de `customTemplates` de theme.json), validé contre les modèles que le thème actif propose pour ce type de contenu — `_wp_page_template` reste une meta protégée, hors de portée d'`update-post-meta`.
 
+`create-post` et `update-post` acceptent aussi un `featured_image` optionnel (l'ID d'une image existante de la médiathèque ; `0` sur `update-post` la retire), et `get-post`, `create-post` et `update-post` le renvoient sous la forme `{ id, url, alt }` (ou `null`). `_thumbnail_id` reste une meta protégée, hors de portée d'`update-post-meta`.
+
 Référence complète (schémas d'entrée/sortie, capacités par défaut, notes) : [`docs/fr/mcp-abilities.md`](mcp-abilities.md).
 
 Endpoint : `/wp-json/gn-mcp/mcp`.

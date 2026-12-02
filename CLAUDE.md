@@ -9,7 +9,7 @@ This plugin is copied as-is across every site the maintainer runs. **The copy on
 This has already almost happened once (a session on a deployment site confused "extend the plugin" with "extend the theme") — treat this as a hard rule, not a preference:
 
 - **On this canonical repo**: real plugin maintenance — bug fixes, version bumps, a new ability genuinely reusable on any site — is normal work, via `gnmcp-add-ability` or a direct edit. This is where that work belongs.
-- **On any other site's copy**: editing `src/` or `gn-mcp-bridge.php` to solve that one site's problem (a plugin integration like Polylang, a CPT, a capability tweak) breaks every other site's copy and defeats the point of the shared plugin. Anything site-specific → **always** that site's own theme, `inc/core/mcp-abilities.php`, via the five filters or a theme-registered ability (`register_theme_ability()` pattern). Never the plugin.
+- **On any other site's copy**: editing `src/` or `gn-mcp-bridge.php` to solve that one site's problem (a plugin integration like Polylang, a CPT, a capability tweak) breaks every other site's copy and defeats the point of the shared plugin. Anything site-specific → **always** that site's own theme, `inc/core/mcp-abilities.php`, via the six filters or a theme-registered ability (`register_theme_ability()` pattern). Never the plugin.
 - A fix discovered while working on a deployment site that turns out to be genuinely generic gets back-ported here, to the canonical repo — not patched locally on the deployment site.
 - If genuinely unsure which side something belongs on, ask before touching either — don't guess by editing the plugin "just this once."
 
@@ -27,7 +27,7 @@ gn-mcp-bridge/
 ├── tests/
 │   ├── bootstrap.php               ← Loads vendor/autoload.php + Stubs/WP_Error.php
 │   ├── Stubs/WP_Error.php          ← Minimal WP_Error (Brain Monkey mocks functions, not classes)
-│   └── Unit/                       ← ConfigTest, BlockLocatorTest, PostTemplateTest, AdapterSourceTest
+│   └── Unit/                       ← ConfigTest, BlockLocatorTest, PostTemplateTest, AdapterSourceTest, TwoFactorCompatTest
 └── src/
     ├── autoload.php                ← PSR-4: GN\McpBridge\ → src/
     ├── Config.php                  ← Filterable settings (exposed abilities, capabilities)
@@ -35,6 +35,7 @@ gn-mcp-bridge/
     ├── BlockLocator.php            ← Finds/splices blocks in raw post_content by byte offset (used by outline/get-block/update-block)
     ├── PostTemplate.php            ← Validates the `template` input of create-post/update-post against the active theme's templates for the post type
     ├── AdapterSource.php           ← Detects another plugin's bundled mcp-adapter copy loaded instead of the standalone plugin (admin notice)
+    ├── TwoFactorCompat.php         ← Lets an Application Password of a WP 2FA-enrolled user reach the `gn-mcp` endpoint (and only it)
     └── Abilities/
         ├── SearchPostsAbility.php     ← gn-mcp/search-posts
         ├── GetPostAbility.php         ← gn-mcp/get-post
@@ -81,7 +82,7 @@ mcp-adapter auto-creates its own `mcp-adapter-default-server` (HTTP at `/wp-json
 
 **`2026-07-28` (sessionless):** no `initialize`, no session. Each request carries `params._meta` with `io.modelcontextprotocol/protocolVersion` (exactly `2026-07-28`) and `io.modelcontextprotocol/clientCapabilities` (an object, `{}` is fine), plus the `MCP-Protocol-Version`, `Mcp-Method` and (for `tools/call`) `Mcp-Name` headers; `server/discover` replaces `initialize`. An `initialize` that proposes `2026-07-28` is negotiated down to `2025-11-25`.
 
-## The five filters (per-site settings, applied from a theme)
+## The six filters (per-site settings, applied from a theme)
 
 Never edit this plugin to change behavior on a given site — use these filters from the consuming theme instead (e.g. `wp-content/themes/<theme>/inc/core/mcp-abilities.php`).
 
@@ -135,7 +136,24 @@ add_filter( 'gn_mcp_bridge_allowed_post_types', function( array $post_types ) {
 } );
 ```
 
+### `gn_mcp_bridge_allow_2fa_api_login`
+
+Whether an Application Password of a user enrolled in WP 2FA may authenticate on the `gn-mcp` endpoint. Defaults to `true`; see "WP 2FA compatibility" below. Return `false` to keep WP 2FA's API login block in force even there.
+
+```php
+add_filter( 'gn_mcp_bridge_allow_2fa_api_login', '__return_false' ); // keep WP 2FA's block on this site
+```
+
 A CPT-specific ability (e.g. hardcoding `recipe`-only fields not covered by the generic schema) still belongs in the consuming theme, not here — see the "Bundled skills" note below.
+
+## WP 2FA compatibility
+
+WP 2FA (4.3.0+) rejects every REST/XML-RPC login of a user enrolled in two-factor authentication — Application Passwords included — with `401 invalid_application_credentials` / "Error: API login for user disabled.", unless `two_factor_user_api_login_enable` returns `true`. An MCP client can't answer a 2FA prompt, so `src/TwoFactorCompat.php` returns `true` only when both hold for the current request:
+
+- core verified an **Application Password** of that user: a callback on `wp_authenticate_application_password_errors` at priority **9** records the user ID, before WP 2FA's own check at priority 10 (a plain-password Basic Auth never fires that action, so it stays blocked);
+- the REST route actually being served is in the `gn-mcp` namespace, read from `$wp->query_vars['rest_route']` — not `REQUEST_URI`, because a `?rest_route=` query value overrides the pretty permalink.
+
+Every other REST route (`/wp/v2/users/me`, …) and XML-RPC keep WP 2FA's block. WP 2FA's locked-account check, the transport capability and each ability's capability still apply. No-op when WP 2FA isn't installed; the official Two-Factor plugin already allows Application Passwords by default. Opt out with `gn_mcp_bridge_allow_2fa_api_login`.
 
 ## Adding a new ability
 

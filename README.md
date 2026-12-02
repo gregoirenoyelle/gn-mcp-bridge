@@ -82,7 +82,7 @@ The Abilities API (core) only lets you *register* capabilities — it has no ide
 
 1. **Registers the real abilities** — `search-posts`, `get-post`, `get-post-outline`, `get-block`, `create-post`, `update-post`, `update-block`, `delete-post`, `get-post-meta`, `update-post-meta`, `list-categories`, `update-term` (see [`docs/mcp-abilities.md`](docs/mcp-abilities.md)): the actual WordPress logic, sanitization, and schemas.
 2. **Declares a dedicated `gn-mcp` server** instead of relying on `mcp-adapter`'s own auto-created default server — `Server.php` explicitly disables that default (`mcp_adapter_create_default_server` filter) to avoid a second, unmanaged surface.
-3. **Provides the five per-site filters** (`gn_mcp_bridge_exposed_abilities`, `gn_mcp_bridge_ability_capability`, `gn_mcp_bridge_transport_capability`, `gn_mcp_bridge_meta_key_allowed`, `gn_mcp_bridge_allowed_post_types`, below) — `mcp-adapter` only enforces whatever `permission_callback` it's handed; it has no filter system of its own for adjusting exposure or capabilities per site.
+3. **Provides the six per-site filters** (`gn_mcp_bridge_exposed_abilities`, `gn_mcp_bridge_ability_capability`, `gn_mcp_bridge_transport_capability`, `gn_mcp_bridge_meta_key_allowed`, `gn_mcp_bridge_allowed_post_types`, `gn_mcp_bridge_allow_2fa_api_login`, below) — `mcp-adapter` only enforces whatever `permission_callback` it's handed; it has no filter system of its own for adjusting exposure or capabilities per site.
 
 In short: without `mcp-adapter`, this plugin can't expose anything (hard dependency, `Requires Plugins: mcp-adapter`). Without this plugin, `mcp-adapter` has nothing to expose.
 
@@ -208,7 +208,11 @@ Naming convention: same as Claude Code, `wp-mcp-[short-site-name]`.
 - Scope the Application Password's account tightly (`gn_mcp_bridge_ability_capability`, drafts-only) — this channel is more likely to end up on a non-technical person's machine than your own dev setup, so the blast radius of a leaked credential should be small by design.
 - **A local DB pull from prod wipes local Application Passwords.** They live in `wp_usermeta` (`_application_passwords`), and a full DB pull overwrites that table with the remote's — so any local MCP server registered in your MCP client config starts failing with `401` right after, since its stored credential no longer matches anything in the local DB. Fix: have your sync script back up and restore the `_application_passwords` value of every login used by a local MCP server around the pull, so the existing credential keeps working with no regeneration needed.
 
-## Per-site settings (five filters)
+### Troubleshooting: "API login for user disabled" (WP 2FA)
+
+If the endpoint answers `401 invalid_application_credentials` / "Error: API login for user disabled." with a valid Application Password, the user is enrolled in the WP 2FA plugin (4.3.0+), which blocks every REST login of a 2FA account. The plugin lifts that block for Application Passwords on the `gn-mcp` endpoint only (other REST routes and XML-RPC stay blocked). Still failing? Check that the plugin is 1.9.0 or later, and that nothing returns `false` on `gn_mcp_bridge_allow_2fa_api_login`. To keep WP 2FA's block on a site, return `false` from that filter.
+
+## Per-site settings (six filters)
 
 Set these from the consuming theme, never by editing this plugin:
 
@@ -219,6 +223,7 @@ Set these from the consuming theme, never by editing this plugin:
 | `gn_mcp_bridge_transport_capability` | Capability required to reach the endpoint at all |
 | `gn_mcp_bridge_meta_key_allowed( $allowed, $key )` | Which post meta keys `get-post-meta`/`update-post-meta` may read/write |
 | `gn_mcp_bridge_allowed_post_types` | Which post types the CRUD abilities may operate on (default `post`, `page`, and `wp_block`, plus `wp_navigation` for users with `edit_theme_options`) |
+| `gn_mcp_bridge_allow_2fa_api_login( $allowed, $user_id )` | Whether an Application Password of a WP 2FA-enrolled user may authenticate on the `gn-mcp` endpoint (default `true`, endpoint only) |
 
 Full reference with examples for each: [`CLAUDE.md`](./CLAUDE.md).
 

@@ -11,7 +11,7 @@
  * Plugin Name: GN MCP Bridge
  * Plugin URI:  https://www.gregoirenoyelle.com/
  * Description: Exposes WordPress content abilities as an MCP server for Claude Code, with per-role capability filters. To adjust what's exposed and for whom, open a Claude Code session in this plugin's folder and run /gnmcp-setup-site.
- * Version:     1.8.3
+ * Version:     1.9.0
  * Author:      Gregoire Noyelle
  * Author URI:  https://www.gregoirenoyelle.com/
  * License:     GPL-2.0-or-later
@@ -32,6 +32,7 @@ require_once __DIR__ . '/src/autoload.php';
 require_once __DIR__ . '/src/Server.php';
 
 use GN\McpBridge\AdapterSource;
+use GN\McpBridge\TwoFactorCompat;
 use GN\McpBridge\Abilities\SearchPostsAbility;
 use GN\McpBridge\Abilities\GetPostAbility;
 use GN\McpBridge\Abilities\GetPostOutlineAbility;
@@ -196,3 +197,6 @@ function notice_mcp_adapter_outdated() {
 add_action( 'admin_init', __NAMESPACE__ . '\check_mcp_adapter_dependency' );
 add_action( 'wp_abilities_api_categories_init', __NAMESPACE__ . '\register_ability_category' );
 add_action( 'wp_abilities_api_init', __NAMESPACE__ . '\register_abilities' );
+
+// Let Application Passwords of WP 2FA-enrolled users reach the gn-mcp endpoint (only).
+TwoFactorCompat::register();

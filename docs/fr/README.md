@@ -82,7 +82,7 @@ L'Abilities API (native) permet seulement d'*enregistrer* des capacités — ell
 
 1. **Enregistre les abilities réelles** — `search-posts`, `get-post`, `get-post-outline`, `get-block`, `create-post`, `update-post`, `update-block`, `delete-post`, `get-post-meta`, `update-post-meta`, `list-categories`, `update-term` (voir [`docs/fr/mcp-abilities.md`](mcp-abilities.md)) : la logique WordPress concrète, la sanitization, les schémas.
 2. **Déclare un serveur `gn-mcp` dédié** plutôt que de s'appuyer sur le serveur par défaut auto-créé par `mcp-adapter` — `Server.php` désactive explicitement ce défaut (filtre `mcp_adapter_create_default_server`) pour éviter une seconde surface non maîtrisée.
-3. **Fournit les cinq filtres par site** (`gn_mcp_bridge_exposed_abilities`, `gn_mcp_bridge_ability_capability`, `gn_mcp_bridge_transport_capability`, `gn_mcp_bridge_meta_key_allowed`, `gn_mcp_bridge_allowed_post_types`, ci-dessous) — `mcp-adapter` ne fait qu'appliquer le `permission_callback` qu'on lui donne ; il n'a aucun système de filtres propre pour ajuster l'exposition ou les capacités par site.
+3. **Fournit les six filtres par site** (`gn_mcp_bridge_exposed_abilities`, `gn_mcp_bridge_ability_capability`, `gn_mcp_bridge_transport_capability`, `gn_mcp_bridge_meta_key_allowed`, `gn_mcp_bridge_allowed_post_types`, `gn_mcp_bridge_allow_2fa_api_login`, ci-dessous) — `mcp-adapter` ne fait qu'appliquer le `permission_callback` qu'on lui donne ; il n'a aucun système de filtres propre pour ajuster l'exposition ou les capacités par site.
 
 En bref : sans `mcp-adapter`, ce plugin ne peut rien exposer (dépendance stricte, `Requires Plugins: mcp-adapter`). Sans ce plugin, `mcp-adapter` n'a rien à exposer.
 
@@ -219,7 +219,11 @@ Convention de nommage : identique à Claude Code, `wp-mcp-[nom-court-du-site]`.
 - Restreindre étroitement le compte de l'Application Password (`gn_mcp_bridge_ability_capability`, brouillons uniquement) — ce canal a plus de chances de finir sur la machine d'une personne non technique que sur ton propre poste de dev, donc l'impact d'un identifiant qui fuite doit être limité par conception.
 - **Un pull de la base locale depuis la prod efface les Application Passwords locales.** Elles vivent dans `wp_usermeta` (`_application_passwords`), et un pull complet écrase cette table avec celle du serveur distant — tout serveur MCP local enregistré dans la configuration de votre client MCP se met alors à échouer en `401`, son identifiant stocké ne correspondant plus à rien en base locale. Correctif : faire sauvegarder et restaurer par votre script de synchronisation la valeur `_application_passwords` de chaque login utilisé par un serveur MCP local autour du pull, ce qui préserve l'identifiant existant sans avoir à le régénérer.
 
-## Réglages par site (cinq filtres)
+### Dépannage : « API login for user disabled » (WP 2FA)
+
+Si l'endpoint répond `401 invalid_application_credentials` / « Error: API login for user disabled. » avec un mot de passe d'application valide, l'utilisateur est inscrit au plugin WP 2FA (4.3.0+), qui bloque tout login REST d'un compte 2FA. Le plugin lève ce blocage pour les mots de passe d'application sur l'endpoint `gn-mcp` uniquement (les autres routes REST et XML-RPC restent bloquées). Ça échoue encore ? Vérifier que le plugin est en 1.9.0 ou plus, et que rien ne renvoie `false` sur `gn_mcp_bridge_allow_2fa_api_login`. Pour garder le blocage de WP 2FA sur un site, renvoyer `false` depuis ce filtre.
+
+## Réglages par site (six filtres)
 
 À définir depuis le thème consommateur, jamais en modifiant ce plugin :
 
@@ -230,6 +234,7 @@ Convention de nommage : identique à Claude Code, `wp-mcp-[nom-court-du-site]`.
 | `gn_mcp_bridge_transport_capability` | Capacité requise pour atteindre l'endpoint, tout court |
 | `gn_mcp_bridge_meta_key_allowed( $allowed, $key )` | Quelles clés de meta `get-post-meta`/`update-post-meta` peuvent lire/écrire |
 | `gn_mcp_bridge_allowed_post_types` | Sur quels types de contenu les abilities CRUD peuvent opérer (défaut `post`, `page`, et `wp_block`, plus `wp_navigation` pour les utilisateurs ayant `edit_theme_options`) |
+| `gn_mcp_bridge_allow_2fa_api_login( $allowed, $user_id )` | Un mot de passe d'application d'un utilisateur inscrit à WP 2FA peut-il s'authentifier sur l'endpoint `gn-mcp` (défaut `true`, endpoint uniquement) |
 
 Référence complète avec exemples pour chacun : [`CLAUDE.md`](../../CLAUDE.md).
 
